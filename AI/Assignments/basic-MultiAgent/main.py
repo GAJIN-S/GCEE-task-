@@ -1,192 +1,86 @@
-import os
-import time
-from dotenv import load_dotenv
-from google import genai
+
+import streamlit as st
+from graph import build_graph
 
 
-# Gemini API Configuration
-load_dotenv()
-
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
+st.set_page_config(
+    page_title="AI Multi-Agent Code Review",
+    page_icon=":robot_face:",
+    layout="wide"
 )
 
-MODEL = "gemini-3.5-flash-lite"
 
-def generate_response(prompt):
+st.title("AI Multi-Agent Code Review System")
 
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=prompt
-            )
-            return response.text
-
-        except Exception as e:
-            if "503" in str(e) or "UNAVAILABLE" in str(e):
-                print("Gemini is busy. Retrying...")
-                time.sleep(10)
-            else:
-                raise e
-
-    return "Gemini server is unavailable after 3 attempts."
-
-# Read Python Code
-def read_code():
-
-    with open("sample_code.py", "r", encoding="utf-8") as file:
-        return file.read()
+st.write("Upload a Python file to start the code review.")
 
 
-# Agent 1: Code Analyzer
-def code_analyzer(code):
-
-    prompt = f"""
-    You are a Code Analyzer Agent.
-
-    Analyze the code and identify:
-    1. Purpose of the code
-    2. Functions and their responsibilities
-    3. Overall code structure
-
-    Code:
-    {code}
-    """
-
-    return generate_response(prompt)
+uploaded_file = st.file_uploader(
+    "Choose a Python file",
+    type=["py", "java", "js", "c", "cpp", "cs"]
+)
 
 
-# Agent 2: Bug Detector
-def bug_detector(code):
+if uploaded_file is not None:
 
-    prompt = f"""
-    You are a Bug Detection Agent.
+   
+    code = uploaded_file.getvalue().decode("utf-8")
 
-    Identify:
-    1. Logical errors
-    2. Runtime errors
-    3. Incorrect conditions
-    4. Missing input validation
-
-    Explain the issues and suggest corrections.
-    Do not invent bugs.
-
-    Code:
-    {code}
-    """
-
-    return generate_response(prompt)
+    st.success(f"Uploaded: {uploaded_file.name}")
 
 
-# Agent 3: Security Reviewer
-def security_reviewer(code):
+    if st.button("Analyze Code", type="primary"):
 
-    prompt = f"""
-    You are a Security Review Agent.
+        if not code.strip():
+            st.error("Uploaded file is empty.")
 
-    Identify:
-    1. Hardcoded credentials
-    2. Insecure coding practices
-    3. Input handling weaknesses
-    4. Potential security vulnerabilities
+        else:
+            try:
+                with st.spinner("Running LangGraph agents..."):
 
-    Explain the risks and suggest secure practices.
+                    app = build_graph()
 
-    Code:
-    {code}
-    """
-    return generate_response(prompt)
+                    initial_state = {
+                        "code": code,
+                        "analysis": "",
+                        "bugs": "",
+                        "security": "",
+                        "optimization": "",
+                        "final_report": ""
+                    }
 
+                    result = app.invoke(initial_state)
 
-# Agent 4: Code Optimizer
-def code_optimizer(code):
+               
+                st.subheader("Code Analysis")
+                st.write(result["analysis"])
 
-    prompt = f"""
-    You are a Code Optimization Agent.
+                st.subheader("Bug Detection")
+                st.write(result["bugs"])
 
-    Identify:
-    1. Performance improvements
-    2. Unnecessary operations
-    3. Readability improvements
-    4. Better coding practices
+                st.subheader("Security Review")
+                st.write(result["security"])
 
-    Suggest improvements without changing
-    the original code.
+                st.subheader("Code Optimization")
+                st.write(result["optimization"])
 
-    Code:
-    {code}
-    """
+            
+                report = result["final_report"]
 
-    return generate_response(prompt)
+                st.subheader("Final Code Review Report")
+                
+                st.markdown(report)
+                st.download_button(
+                    label="Download Review Report",
+                    data=report,
+                    file_name="review_report.txt",
+                    mime="text/plain"
+                )
 
+                st.success("Code review completed successfully!")
 
-# Agent 5: Final Review Generator
-def review_generator(analysis, bugs, security, optimization):
+            except Exception as error:
+                st.error(f"Review failed: {error}")
 
-    prompt = f"""
-    You are the Final Code Review Agent.
-
-    Prepare a complete code review report.
-
-    CODE ANALYSIS:
-    {analysis}
-
-    BUG DETECTION:
-    {bugs}
-
-    SECURITY REVIEW:
-    {security}
-
-    OPTIMIZATION:
-    {optimization}
-
-    Include:
-    1. Code Summary
-    2. Detected Bugs
-    3. Security Issues
-    4. Optimization Suggestions
-    5. Final Recommendations
-
-    Do not invent findings.
-    """
-
-    return generate_response(prompt)
-
-
-# Main Execution
-def run_code_review():
-
-    code = read_code()
-
-    print("\n========== CODE ANALYSIS ==========")
-    analysis = code_analyzer(code)
-    print(analysis)
-
-    print("\n========== BUG DETECTION ==========")
-    bugs = bug_detector(code)
-    print(bugs)
-
-    print("\n========== SECURITY REVIEW ==========")
-    security = security_reviewer(code)
-    print(security)
-
-    print("\n========== CODE OPTIMIZATION ==========")
-    optimization = code_optimizer(code)
-    print(optimization)
-
-    print("\n========== FINAL CODE REVIEW ==========")
-    report = review_generator(
-        analysis, bugs, security, optimization
-    )
-
-    print(report)
-
-    with open("review_report.txt", "w", encoding="utf-8") as file:
-        file.write(report)
-
-    print("\nReport saved successfully!")
-
-
-if __name__ == "__main__":
-    run_code_review()
+else:
+    st.info("Upload a Python file to begin.")

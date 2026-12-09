@@ -6,9 +6,7 @@ def calculate_average(numbers):
     for num in numbers:
         total += num
 
-    average = total / len(numbers)
-
-    return average
+    return total / len(numbers)
 
 
 def login(username, password):
